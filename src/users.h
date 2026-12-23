@@ -1,3 +1,3 @@
 #pragma once
 
-void envoyerATous(const char *texte);
+bool envoyerATous(const char *texte);

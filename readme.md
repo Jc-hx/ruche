@@ -81,3 +81,6 @@ Mesure de la masse d'une ruche et envoi de sms quotidien.
 - [ ] Calibration réelle des 4 cellules : valeurs renseignées dans `config.h`
 - [ ] README : câblage, commandes SMS, installation
 - [ ] Tag git `v1.0`
+
+
+SYNC_INTERVALLE_S configurable par sms

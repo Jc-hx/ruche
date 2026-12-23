@@ -9,16 +9,22 @@ static const char *salutation() {
   return "Bonjour";
 }
 
-void envoyerATous(const char *texte) {
+bool envoyerATous(const char *texte) {
   Serial.println(F("--- SMS ---"));
   Serial.println(texte);
 
+  bool auMoinsUn = false;
+  Serial.println(F("** Allumage du modem, patience..."));
   if (modemOuvrirSms()) {
     for (int i = 0; i < NB_NUMEROS; i++) {
-      char message[161];
-      snprintf(message, sizeof(message), "%s %s,\n%s", salutation(), PRENOMS[i], texte);
-      modemEnvoyerSms(NUMEROS[i], message);
+      bool ok = modemEnvoyerSms(NUMEROS[i], salutation(), PRENOMS[i], texte);
+      if (ok) auMoinsUn = true;
+      Serial.print(F("** SMS pour ")); Serial.print(PRENOMS[i]);
+      Serial.println(ok ? F(" : ENVOYE") : F(" : ECHEC"));
     }
+  } else {
+    Serial.println(F("** Pas de reseau : aucun SMS envoye"));
   }
   modemFermerSms();
+  return auMoinsUn;
 }

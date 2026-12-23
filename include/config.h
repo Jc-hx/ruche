@@ -5,7 +5,7 @@
 /*===========================*/
 
 /* ---------- Mode de test (un seul à 1 à la fois) ---------- */
-#define TEST_CAPTEURS   0   // affiche les masses toutes les 5 s
+#define TEST_CAPTEURS   1   // affiche les masses toutes les 5 s
 #define TEST_BATTERIE   0   // affiche le pourcentage de batterie
 #define TEST_HORLOGE    0   // synchro NITZ puis affichage de l'heure
 #define TEST_RAPPORT    0   // affiche le texte des SMS (sans les envoyer)
@@ -34,15 +34,15 @@
 #define EEPROM_ADDR_HISTORIQUE 0      // occupe 32 octets, les utilisateurs commence à 64
 #define EEPROM_ADDR_RAPPORT_ENVOYE 32 // 1 octet, juste après l'historique (0 à 31)
 // Facteurs de calibration
-#define CAL_AG 103550.2959
-#define CAL_ARG 104807.6923
-#define CAL_ARD 101849.1124
-#define CAL_AD 104068.0473
+#define CAL_AG 88423.91
+#define CAL_ARG 92402.17
+#define CAL_ARD 76858.69
+#define CAL_AD 85978.26
 // Offset d'ajustement
-#define OFFSET_AG 8262549
-#define OFFSET_ARG 8450057
-#define OFFSET_ARD 8394223
-#define OFFSET_AD 8400000          // ajusté à la main (8441515 à l'origine)
+#define OFFSET_AG 8386523
+#define OFFSET_ARG 8251636
+#define OFFSET_ARD 8194123
+#define OFFSET_AD 8241500
 
 /* Module A7670E */
 #define MODEM_RX 10

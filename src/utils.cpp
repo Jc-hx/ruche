@@ -37,9 +37,9 @@ int mesureBatterie() {
   int batterie = map(valeurBrute, BATT_ADC_0, BATT_ADC_100, 0, 100);
   batterie = constrain(batterie, 0, 100);
 
-  Serial.print("Batterie : ");
+  Serial.print(F("Batterie : "));
   Serial.print(batterie);
-  Serial.println(" %");
+  Serial.println(F(" %"));
   return batterie;
 }
 

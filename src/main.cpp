@@ -28,12 +28,35 @@ static bool rapportEnvoye;
 static bool synchroAvantEnvoiFaite = false;
 static const long HEURE_ENVOI_S = HEURE_SMS_QUOTIDIEN * SECONDES_PAR_HEURE + MINUTE_SMS_QUOTIDIEN * 60L;
 static long secondesDepuisRapport = 0;
+static long attenteNouvelEssaiS = 0;    // apres un echec d'envoi du rapport
+static byte essaisRapport = 0;
 
 static void dormir() {
   dormir8s();
   horlogeAjouterSecondes(8);
   secondesDepuisMesure += 8;
   secondesDepuisRapport += 8;
+  if (attenteNouvelEssaiS > 0) attenteNouvelEssaiS -= 8;
+}
+
+static void envoyerAlerteBatterie(int seuil) {
+  char texte[48];
+  snprintf_P(texte, sizeof(texte), PSTR("ALERTE\nBatterie inferieure a %d%%"), seuil);
+  envoyerATous(texte);
+}
+
+static void afficherEtat() {
+  long s = horlogeSecondesDepuisMinuit();
+  long reste = MESURE_PERIODE_S - secondesDepuisMesure;
+  Serial.print(F("** Veille. Heure "));
+  if (horlogeValide()) {
+    Serial.print(s / 3600); Serial.print('h'); Serial.print((s % 3600) / 60);
+  } else {
+    Serial.print(F("inconnue"));
+  }
+  Serial.print(F(", rapport du jour ")); Serial.print(rapportEnvoye ? F("envoye") : F("non envoye"));
+  Serial.print(F(", prochaine mesure dans ")); Serial.print(reste > 0 ? reste : 0);
+  Serial.println(F(" s"));
 }
 
 static void faireMesure() {
@@ -41,18 +64,25 @@ static void faireMesure() {
   Variation variation = mesureMasse();
   int batteriePct = mesureBatterie();
 
-  if (variation != ERREUR) {
-    noterMesure((long)(mesureActuelle.totalKg * 1000), horlogeSecondesDepuisMinuit() / 3600);
+  static bool panneSignalee = false;       // une seule alerte par panne
+  bool aAlerter = variation != STABLE;
+  if (variation == ERREUR) {
+    aAlerter = !panneSignalee;
+    panneSignalee = true;
+  } else {
+    panneSignalee = false;
+    int heure = horlogeValide() ? horlogeSecondesDepuisMinuit() / 3600 : 0;
+    noterMesure((long)(mesureActuelle.totalKg * 1000), heure);
   }
-  if (variation != STABLE) {
+  if (aAlerter) {
     construireAlerte(texte, sizeof(texte), variation, batteriePct);
     envoyerATous(texte);
     noterAlerteEnvoyee();
   }
 
   AlerteBatterie alerteBatterie = verifierBatterie(batteriePct);
-  if (alerteBatterie == BATT_30) envoyerATous("ALERTE\nBatterie inferieure a 30%");
-  if (alerteBatterie == BATT_10) envoyerATous("ALERTE\nBatterie inferieure a 10%");
+  if (alerteBatterie == BATT_30) envoyerAlerteBatterie(30);
+  if (alerteBatterie == BATT_10) envoyerAlerteBatterie(10);
 }
 
 void setup() {
@@ -137,13 +167,22 @@ void loop() {
   
   #else
   if (boutonAppuye) {
+    Serial.println(F("** Bouton : rapport demande"));
     bipper();
     while (digitalRead(buttonPin) == LOW) {}   // attend le relâchement
+    faireMesure();                  // masse a jour avant le rapport
+    secondesDepuisMesure = 0;
     envoyerRapport(false);
     boutonAppuye = false;
   }
 
   if (horlogeSynchroNecessaire()) synchroniserHeure();
+
+  // Mesurer AVANT le rapport (sinon masse vide au demarrage)
+  if (secondesDepuisMesure >= MESURE_PERIODE_S) {
+    faireMesure();
+    secondesDepuisMesure = 0;
+  }
 
   long heureS = horlogeSecondesDepuisMinuit();
   if (heureS < HEURE_ENVOI_S - AVANCE_SYNCHRO_S) {
@@ -155,24 +194,29 @@ void loop() {
   }
 
   if (horlogeValide()) {
-    if (heureS < HEURE_ENVOI_S) {
+    if (heureS < HEURE_ENVOI_S - SECONDES_PAR_HEURE) {
       rapportEnvoye = false;
+      essaisRapport = 0;
       memoriserRapportEnvoye(false);
-    } else if (!rapportEnvoye) {
-      envoyerRapport(true);
-      secondesDepuisRapport = 0;
-      rapportEnvoye = true;
-      memoriserRapportEnvoye(true);
+    } else if (heureS >= HEURE_ENVOI_S && !rapportEnvoye && attenteNouvelEssaiS <= 0) {
+      if (envoyerRapport(true)) {
+        secondesDepuisRapport = 0;
+        rapportEnvoye = true;
+        memoriserRapportEnvoye(true);
+      } else {
+        if (essaisRapport < 3) essaisRapport++;
+        attenteNouvelEssaiS = essaisRapport < 3 ? MESURE_PERIODE_S
+                                                : 2 * SECONDES_PAR_HEURE;
+      }
     }
   } else if (secondesDepuisRapport >= SECOURS_DELAI_S) {
-    envoyerRapport(true);        // heure inconnue : envoi de secours
+    envoyerRapport(true);          // sans heure : un seul essai par 24 h
     secondesDepuisRapport = 0;
   }
 
-  if (secondesDepuisMesure >= MESURE_PERIODE_S) {
-    faireMesure();
-    secondesDepuisMesure = 0;
-  }
+  static byte cycles = 0;               // un message par minute environ
+  if (cycles == 0) afficherEtat();
+  cycles = (cycles + 1) % 8;
 
   dormir();
 #endif

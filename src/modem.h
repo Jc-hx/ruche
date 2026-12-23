@@ -10,5 +10,5 @@ bool horlogeValide();                 // false tant qu'aucune synchro n'a réuss
 long horlogeSecondesDepuisMinuit();
 bool horlogeSynchroNecessaire();      // true si l'heure est inconnue ou trop ancienne
 bool modemOuvrirSms();                                    // allume, attend le réseau, mode texte
-bool modemEnvoyerSms(const char *numero, const char *texte);
+bool modemEnvoyerSms(const char *numero, const char *salut, const char *prenom, const char *texte);
 void modemFermerSms();                                    // éteint

@@ -1,10 +1,9 @@
 #include <Arduino.h>
-#include <HX711.h>
 #include "config.h"
 #include "scale.h"
 
 // --- Instanciation des 4 balances ---
-static HX711 hx711[NB_CAPTEURS];
+// Les 4 HX711 partagent CLK : ils doivent etre lus TOUS EN MEME TEMPS.
 static const int   PINS_DT[NB_CAPTEURS]      = {DT1, DT2, DT3, DT4};
 static const float FACTEURS_CAL[NB_CAPTEURS] = {CAL_AG, CAL_ARG, CAL_ARD, CAL_AD};
 static const long  OFFSETS[NB_CAPTEURS]      = {OFFSET_AG, OFFSET_ARG, OFFSET_ARD, OFFSET_AD};
@@ -14,20 +13,67 @@ Mesure mesurePrecedente;
 Mesure mesureAvantAlerte;
 Mesure mesuresConfirmation[ALERT_CONFIRMATIONS];
 
+static long brut[NB_CAPTEURS];          // moyenne brute, utile pour calibrer
+static bool referenceValide = false;
+
 static void reveillerCapteurs() {
-  for (int i = 0; i < NB_CAPTEURS; i++) hx711[i].power_up();
+  digitalWrite(CLK, LOW);
   delay(DELAI_STABILISATION);
 }
 
 static void endormirCapteurs() {
-  for (int i = 0; i < NB_CAPTEURS; i++) hx711[i].power_down();
+  digitalWrite(CLK, HIGH);              // CLK haut > 60 us : les 4 HX711 dorment
+}
+
+static bool attendreCapteurs(unsigned long timeoutMs) {
+  unsigned long debut = millis();
+  while (millis() - debut < timeoutMs) {
+    bool prets = true;
+    for (int i = 0; i < NB_CAPTEURS; i++) {
+      if (digitalRead(PINS_DT[i]) == HIGH) prets = false;
+    }
+    if (prets) return true;
+  }
+  return false;
+}
+
+static void impulsionClk() {
+  digitalWrite(CLK, HIGH);
+  delayMicroseconds(1);
+  digitalWrite(CLK, LOW);
+  delayMicroseconds(1);
+}
+
+// Une conversion des 4 capteurs avec les memes impulsions d'horloge (gain 128)
+static bool lireBrut(long valeurs[NB_CAPTEURS]) {
+  if (!attendreCapteurs(1000)) return false;    // capteur muet apres 1 s
+  unsigned long v[NB_CAPTEURS] = {};
+  noInterrupts();
+  for (int bit = 0; bit < 24; bit++) {
+    digitalWrite(CLK, HIGH);
+    delayMicroseconds(1);
+    for (int i = 0; i < NB_CAPTEURS; i++) v[i] = (v[i] << 1) | digitalRead(PINS_DT[i]);
+    digitalWrite(CLK, LOW);
+    delayMicroseconds(1);
+  }
+  impulsionClk();                               // 25e impulsion : gain 128
+  interrupts();
+  // Les OFFSET_xx de config.h sont en format "decale" (0 a 16777215)
+  for (int i = 0; i < NB_CAPTEURS; i++) valeurs[i] = v[i] ^ 0x800000UL;
+  return true;
 }
 
 static bool lireMasses(Mesure &m) {
+  long somme[NB_CAPTEURS] = {};
+  for (int n = 0; n < nombreMesuresMasse; n++) {
+    long v[NB_CAPTEURS];
+    if (!lireBrut(v)) return false;
+    for (int i = 0; i < NB_CAPTEURS; i++) somme[i] += v[i];
+  }
   m.totalKg = 0;
   for (int i = 0; i < NB_CAPTEURS; i++) {
-    if (!hx711[i].wait_ready_timeout(1000)) return false;   // capteur muet après 1 s
-    m.masseKg[i] = hx711[i].get_units(nombreMesuresMasse);
+    brut[i] = somme[i] / nombreMesuresMasse;
+    m.masseKg[i] = (brut[i] - OFFSETS[i]) / FACTEURS_CAL[i];
     m.totalKg += m.masseKg[i];
   }
   return true;
@@ -43,26 +89,25 @@ static Variation detecterVariation(const Mesure &avant, const Mesure &apres) {
 }
 
 void initialiserCapteursMasse() {
-  for (int i = 0; i < NB_CAPTEURS; i++) {
-    hx711[i].begin(PINS_DT[i], CLK);
-    hx711[i].set_scale(FACTEURS_CAL[i]);
-    hx711[i].set_offset(OFFSETS[i]);
-  }
-  // Mesure de référence au démarrage
+  pinMode(CLK, OUTPUT);
+  for (int i = 0; i < NB_CAPTEURS; i++) pinMode(PINS_DT[i], INPUT);
+  // Mesure de reference au demarrage
   reveillerCapteurs();
-  if (!lireMasses(mesurePrecedente)) {
-    endormirCapteurs();
-    Serial.println("ERREUR : un capteur ne répond pas");
-  }
+  referenceValide = lireMasses(mesurePrecedente);
+  if (!referenceValide) Serial.println(F("ERREUR : un capteur ne repond pas"));
   endormirCapteurs();
 }
 
 Variation mesureMasse() {
-  Serial.println("Mesure de masse");
+  Serial.println(F("Mesure de masse"));
   reveillerCapteurs();
   if (!lireMasses(mesureActuelle)) {
     endormirCapteurs();
     return ERREUR;
+  }
+  if (!referenceValide) {               // pas encore de point de comparaison
+    mesurePrecedente = mesureActuelle;
+    referenceValide = true;
   }
   mesureAvantAlerte = mesurePrecedente;
 
@@ -91,37 +136,43 @@ Variation mesureMasse() {
   else                     mesurePrecedente = mesureActuelle;
 
   endormirCapteurs();
-  Serial.print("Masse total mesurée : ");
+  Serial.print(F("Masse total mesurée : "));
   Serial.println(mesureActuelle.totalKg);
+  for (int i = 0; i < NB_CAPTEURS; i++) {
+    Serial.print(F("  capteur ")); Serial.print(i + 1);
+    Serial.print(F(" : ")); Serial.print(mesureActuelle.masseKg[i]);
+    Serial.print(F(" kg, brut ")); Serial.println(brut[i]);
+  }
   return sens;
 }
 
 // Fonction de test
 Variation testerCapteursEtVariations() {
-  Serial.println("\n----------------------------------------");
-  Serial.println("=== DIAGNOSTIC EN DIRECT ===");
+  Serial.println(F("\n----------------------------------------"));
+  Serial.println(F("=== DIAGNOSTIC EN DIRECT ==="));
   
   reveillerCapteurs();
 
   // Lecture directe des poids capteur par capteur
   if (!lireMasses(mesureActuelle)) {
-    Serial.println("ERREUR : un capteur ne répond pas");
+    Serial.println(F("ERREUR : un capteur ne répond pas"));
     endormirCapteurs();
     return ERREUR;
   }
 
-  Serial.print("Masse AG  : "); Serial.println(mesureActuelle.masseKg[0]);
-  Serial.print("Masse ArG : "); Serial.println(mesureActuelle.masseKg[1]);
-  Serial.print("Masse ArD : "); Serial.println(mesureActuelle.masseKg[2]);
-  Serial.print("Masse AD  : "); Serial.println(mesureActuelle.masseKg[3]);
-  Serial.print("TOTAL     : "); Serial.println(mesureActuelle.totalKg);
+  Serial.print(F("Masse AG  : ")); Serial.println(mesureActuelle.masseKg[0]);
+  Serial.print(F("Masse ArG : ")); Serial.println(mesureActuelle.masseKg[1]);
+  Serial.print(F("Masse ArD : ")); Serial.println(mesureActuelle.masseKg[2]);
+  Serial.print(F("Masse AD  : ")); Serial.println(mesureActuelle.masseKg[3]);
+  Serial.print(F("TOTAL     : ")); Serial.println(mesureActuelle.totalKg);
+  for (int i = 0; i < NB_CAPTEURS; i++) { Serial.print(F("Brut ")); Serial.println(brut[i]); }
 
   Variation sens = detecterVariation(mesurePrecedente, mesureActuelle);
   
-  Serial.print("Etat détecté : ");
-  if (sens == STABLE) Serial.println("STABLE (0)");
-  else if (sens == HAUSSE) Serial.println("HAUSSE (1)");
-  else if (sens == BAISSE) Serial.println("BAISSE (2)");
+  Serial.print(F("Etat détecté : "));
+  if (sens == STABLE) Serial.println(F("STABLE (0)"));
+  else if (sens == HAUSSE) Serial.println(F("HAUSSE (1)"));
+  else if (sens == BAISSE) Serial.println(F("BAISSE (2)"));
 
   mesurePrecedente = mesureActuelle;
   endormirCapteurs();
