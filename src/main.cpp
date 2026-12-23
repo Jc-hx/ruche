@@ -39,10 +39,10 @@ static void dormir() {
   if (attenteNouvelEssaiS > 0) attenteNouvelEssaiS -= 8;
 }
 
-static void envoyerAlerteBatterie(int seuil) {
+static bool envoyerAlerteBatterie(int seuil) {
   char texte[48];
   snprintf_P(texte, sizeof(texte), PSTR("ALERTE\nBatterie inferieure a %d%%"), seuil);
-  envoyerATous(texte);
+  return envoyerATous(texte);
 }
 
 static void afficherEtat() {
@@ -80,9 +80,18 @@ static void faireMesure() {
     noterAlerteEnvoyee();
   }
 
-  AlerteBatterie alerteBatterie = verifierBatterie(batteriePct);
-  if (alerteBatterie == BATT_30) envoyerAlerteBatterie(30);
-  if (alerteBatterie == BATT_10) envoyerAlerteBatterie(10);
+  static AlerteBatterie enAttente = BATT_OK;   // alerte pas encore partie
+  static byte essais = 0;
+  AlerteBatterie nouvelle = verifierBatterie(batteriePct);
+  if (nouvelle != BATT_OK) {
+    enAttente = nouvelle;
+    essais = 0;
+  }
+  if (batteriePct > 50) enAttente = BATT_OK;   // batterie rechargée
+  if (enAttente != BATT_OK) {
+    bool ok = envoyerAlerteBatterie(enAttente == BATT_10 ? 10 : 30);
+    if (ok || ++essais >= 3) enAttente = BATT_OK;
+  }
 }
 
 void setup() {
