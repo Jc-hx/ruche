@@ -173,7 +173,6 @@ int modemSignal() {
 bool modemOuvrirSms() {
   modemAllumer();
   if (!attendreReseau(30000)) return false;
-  lireSignal();
   delay(5000);                     // le modem finit de démarrer
   for (int essai = 0; essai < 5; essai++) {
     if (envoyer(F("AT+CMGF=1"), PSTR("OK"), 2000) &&
@@ -184,6 +183,7 @@ bool modemOuvrirSms() {
 }
 
 void modemFermerSms() {
+  lireSignal();
   modemEteindre();
 }
 
