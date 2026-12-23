@@ -5,6 +5,8 @@
 #include "rapport.h"
 #include "utils.h"
 #include "scale.h"
+#include "modem.h"
+#include "reglages.h"
 
 #define MAX_SMS_PAR_PASSAGE 3      // limite la consommation
 #define TAILLE_REPONSE 145         // laisse la place a "Re Prenom,"
@@ -73,8 +75,12 @@ static void executer(char *commande, bool admin, char *reponse) {
         strcpy_P(reponse, (PGM_P)ajouterUtilisateur(numero, arg2));
       } else {
         strcpy_P(reponse, PSTR("Ecris : AJOUT 0612345678 Prenom (10 lettres max, sans accent)"));
-      }   
-    } else if (!strcasecmp_P(mot, PSTR("SYNC"))) {
+      }
+    } else {   // SUPPR
+      bool ok = lireNumero(arg1, numero) && supprimerUtilisateur(numero);
+      strcpy_P(reponse, ok ? PSTR("Utilisateur supprime") : PSTR("Numero introuvable ou admin"));
+    }
+  } else if (!strcasecmp_P(mot, PSTR("SYNC"))) {
     int heures = arg1 ? atoi(arg1) : 0;
     if (!admin) {
       strcpy_P(reponse, PSTR("Reserve a l'admin"));
@@ -83,13 +89,39 @@ static void executer(char *commande, bool admin, char *reponse) {
       snprintf_P(reponse, TAILLE_REPONSE, PSTR("Synchro toutes les %d h (SYNC 1 a 24)"),
                  intervalleSyncHeures());
     }
-    } else {   // SUPPR
-      bool ok = lireNumero(arg1, numero) && supprimerUtilisateur(numero);
-      strcpy_P(reponse, ok ? PSTR("Utilisateur supprime") : PSTR("Numero introuvable ou admin"));
+  } else if (!strcasecmp_P(mot, PSTR("HEURE"))) {
+    int h = arg1 ? atoi(arg1) : 0;
+    if (!admin) {
+      strcpy_P(reponse, PSTR("Reserve a l'admin"));
+    } else {
+      if (h >= 1 && h <= 23) reglerHeureEnvoi(h);
+      snprintf_P(reponse, TAILLE_REPONSE, PSTR("Rapport a %d h (HEURE 1 a 23)"), heureEnvoi());
     }
+  } else if (!strcasecmp_P(mot, PSTR("SEUIL"))) {
+    long g = arg1 ? atol(arg1) : 0;
+    if (!admin) {
+      strcpy_P(reponse, PSTR("Reserve a l'admin"));
+    } else {
+      if (g >= 50 && g <= 10000) reglerSeuilAlerte(g);
+      snprintf_P(reponse, TAILLE_REPONSE, PSTR("Alerte a %d g (SEUIL 50 a 10000)"), seuilAlerteG());
+    }
+  } else if (!strcasecmp_P(mot, PSTR("PAUSE"))) {
+    int h = arg1 ? atoi(arg1) : 0;           // "24" ou "24H"
+    if (h >= 1 && h <= 72) {
+      mettreEnPause(h);
+      snprintf_P(reponse, TAILLE_REPONSE, PSTR("Alertes de poids coupees %d h"), h);
+    } else if (arg1 == nullptr) {
+      mettreEnPause(-1);
+      strcpy_P(reponse, PSTR("Alertes de poids coupees jusqu'a REPRISE"));
+    } else {
+      strcpy_P(reponse, PSTR("Ecris PAUSE ou PAUSE 1 a 72"));
+    }
+  } else if (!strcasecmp_P(mot, PSTR("REPRISE"))) {
+    mettreEnPause(0);
+    strcpy_P(reponse, PSTR("Alertes de poids reactivees"));
   } else {     // AIDE, ? ou commande inconnue
-    strcpy_P(reponse, PSTR("S : etat\nT : tare\nAIDE"));
-    if (admin) strcat_P(reponse, PSTR("\nLISTE\nAJOUT 06.. Prenom\nSUPPR 06..\nSYNC 6"));
+    strcpy_P(reponse, PSTR("S : etat\nT : tare\nAIDE\nPAUSE / REPRISE"));
+    if (admin) strcat_P(reponse, PSTR("\nLISTE\nAJOUT 06.. Prenom\nSUPPR 06..\nSYNC 6\nHEURE 18\nSEUIL 100"));
   }
 }
 

@@ -4,6 +4,7 @@
 #include "modem.h"
 #include "commands.h"
 #include <EEPROM.h>
+#include "reglages.h"
 
 static SoftwareSerial modem(MODEM_RX, MODEM_TX);
 static char tampon[80];
@@ -28,6 +29,7 @@ static void rattraperMillis() {
 }
 
 void horlogeAjouterSecondes(unsigned long s) {
+  reglagesAjouterSecondes(s);
   rattraperMillis();
   secondes += s;
   secondesDepuisSync += s;

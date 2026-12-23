@@ -6,6 +6,7 @@
 #include "rapport.h"
 #include "users.h"
 #include "utils.h"
+#include "reglages.h"
 
 #define NB_JOURS            7
 #define MARQUEUR_EEPROM     0xA5
@@ -97,6 +98,10 @@ void construireRapport(char *texte, size_t taille, int batteriePct) {
     snprintf_P(ligne, sizeof(ligne), PSTR("RUCHE\nMasse %s kg\n"), kg1);
   }
   ajouter(texte, taille, ligne);
+  if (alertesEnPause()) {
+    strcpy_P(ligne, PSTR("ALERTES EN PAUSE\n"));
+    ajouter(texte, taille, ligne);
+  }
 
   if (historique.nbJours >= 1 && historique.masseSoirG[0] > 0) {
     long ecartG = masseActuelleG - historique.masseSoirG[0];

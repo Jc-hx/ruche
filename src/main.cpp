@@ -7,6 +7,7 @@
 #include "users.h"
 #include "rapport.h"
 #include "utils.h"
+#include "reglages.h"
 
 #if TEST_NITZ
 #include <SoftwareSerial.h>
@@ -26,7 +27,7 @@ static void commandeAT(const char *commande, unsigned long attenteMs = 1000) {
 static long secondesDepuisMesure = MESURE_PERIODE_S;   // mesure dès le démarrage
 static bool rapportEnvoye;
 static bool synchroAvantEnvoiFaite = false;
-static const long HEURE_ENVOI_S = HEURE_SMS_QUOTIDIEN * SECONDES_PAR_HEURE + MINUTE_SMS_QUOTIDIEN * 60L;
+#define HEURE_ENVOI_S (heureEnvoi() * SECONDES_PAR_HEURE + MINUTE_SMS_QUOTIDIEN * 60L)
 static long secondesDepuisRapport = 0;
 static long attenteNouvelEssaiS = 0;    // apres un echec d'envoi du rapport
 static byte essaisRapport = 0;
@@ -74,7 +75,7 @@ static void faireMesure() {
     int heure = horlogeValide() ? horlogeSecondesDepuisMinuit() / 3600 : 0;
     noterMesure((long)(mesureActuelle.totalKg * 1000), heure);
   }
-  if (aAlerter) {
+  if (aAlerter && (variation == ERREUR || !alertesEnPause())) {
     construireAlerte(texte, sizeof(texte), variation, batteriePct);
     envoyerATous(texte);
     noterAlerteEnvoyee();

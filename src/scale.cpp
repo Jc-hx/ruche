@@ -2,6 +2,7 @@
 #include <EEPROM.h>
 #include "config.h"
 #include "scale.h"
+#include "reglages.h"
 
 // --- Instanciation des 4 balances ---
 // Les 4 HX711 partagent CLK : ils doivent etre lus TOUS EN MEME TEMPS.
@@ -99,8 +100,9 @@ static Variation detecterVariation(const Mesure &avant, const Mesure &apres) {
   float ecartKg = apres.totalKg - avant.totalKg;
 
   Variation sens = STABLE;
-  if (ecartKg >  ALERT_DELTA_KG) sens = HAUSSE;
-  if (ecartKg < -ALERT_DELTA_KG) sens = BAISSE;
+  float seuilKg = seuilAlerteG() / 1000.0;
+  if (ecartKg >  seuilKg) sens = HAUSSE;
+  if (ecartKg < -seuilKg) sens = BAISSE;
   return sens;
 }
 
