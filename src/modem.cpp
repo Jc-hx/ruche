@@ -2,6 +2,7 @@
 #include <SoftwareSerial.h>
 #include "config.h"
 #include "modem.h"
+#include "commands.h"
 
 static SoftwareSerial modem(MODEM_RX, MODEM_TX);
 static char tampon[80];
@@ -222,6 +223,57 @@ bool modemSynchroniserHeure() {
 bool synchroniserHeure() {
   modemAllumer();
   bool heureRecue = modemSynchroniserHeure();
+  commandesTraiter();
   modemEteindre();
   return heureRecue;
+}
+
+// --- Reception ---
+// Lit une ligne terminee par '\n' (le reste d'une ligne trop longue est ignore)
+static bool lireLigne(char *ligne, size_t taille, unsigned long timeoutMs) {
+  size_t n = 0;
+  unsigned long debut = millis();
+  while (millis() - debut < timeoutMs) {
+    if (!modem.available()) continue;
+    char c = modem.read();
+    if (c == '\n') { ligne[n] = '\0'; return true; }
+    if (c != '\r' && n < taille - 1) ligne[n++] = c;
+  }
+  return false;
+}
+
+// Renvoie le premier SMS en memoire, false s'il n'y en a pas
+bool modemLireSms(int &index, char *numero, size_t tailleNumero, char *texte, size_t tailleTexte) {
+  envoyer(F("AT+CMGF=1"), PSTR("OK"), 1000);
+  envoyer(F("AT+CSCS=\"GSM\""), PSTR("OK"), 1000);
+  while (modem.available()) modem.read();
+  modem.println(F("AT+CMGL=\"ALL\""));
+
+  char ligne[80];
+  bool trouve = false;
+  while (lireLigne(ligne, sizeof(ligne), 3000)) {
+    if (strcmp_P(ligne, PSTR("OK")) == 0 || strstr_P(ligne, PSTR("ERROR"))) break;
+    if (trouve || strncmp_P(ligne, PSTR("+CMGL:"), 6) != 0) continue;
+
+    // +CMGL: 1,"REC UNREAD","+336...",,"date"
+    index = atoi(ligne + 6);
+    char *p = strchr(ligne, ',');          // avant le statut
+    if (p) p = strchr(p + 1, ',');         // avant le numero
+    if (!p || p[1] != '"') continue;
+    p += 2;
+    size_t n = 0;
+    while (*p && *p != '"' && n < tailleNumero - 1) numero[n++] = *p++;
+    numero[n] = '\0';
+
+    if (!lireLigne(texte, tailleTexte, 3000)) break;
+    trouve = true;                         // on lit la suite jusqu'au OK
+  }
+  return trouve;
+}
+
+void modemSupprimerSms(int index) {
+  while (modem.available()) modem.read();
+  modem.print(F("AT+CMGD="));
+  modem.println(index);
+  attendre(PSTR("OK"), 5000);
 }

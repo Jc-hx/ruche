@@ -12,3 +12,5 @@ bool horlogeSynchroNecessaire();      // true si l'heure est inconnue ou trop an
 bool modemOuvrirSms();                                    // allume, attend le réseau, mode texte
 bool modemEnvoyerSms(const char *numero, const char *salut, const char *prenom, const char *texte);
 void modemFermerSms();                                    // éteint
+bool modemLireSms(int &index, char *numero, size_t tailleNumero, char *texte, size_t tailleTexte);
+void modemSupprimerSms(int index);

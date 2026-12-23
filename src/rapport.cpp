@@ -149,7 +149,7 @@ void construireDetails(char *texte, size_t taille, int signal) {
   else                             snprintf_P(ligne, sizeof(ligne), PSTR("Signal inconnu\n"));
   ajouter(texte, taille, ligne);
 
-  snprintf_P(ligne, sizeof(ligne), PSTR("Alertes %d\nRedemarrages %d"), nbAlertes, historique.nbRedemarrages);
+  snprintf_P(ligne, sizeof(ligne), PSTR("Alertes %d\nRedemarrages n°%d"), nbAlertes, historique.nbRedemarrages);
   ajouter(texte, taille, ligne);
 }
 
