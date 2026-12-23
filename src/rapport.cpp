@@ -188,11 +188,11 @@ void envoyerInitialisation() {
 
   if (horlogeValide()) {
     long s = horlogeSecondesDepuisMinuit();
-    snprintf_P(texte, sizeof(texte), PSTR("INITIALISATION RUCHE\nHeure %02d:%02d\nBatterie %d%%\nRedemarrages %d"),
+    snprintf_P(texte, sizeof(texte), PSTR("INITIALISATION RUCHE\nHeure %02d:%02d\nBatterie %d%%\nRedemarrages #%d"),
              (int)(s / SECONDES_PAR_HEURE), (int)((s % SECONDES_PAR_HEURE) / 60),
              batteriePct, historique.nbRedemarrages);
   } else {
-    snprintf_P(texte, sizeof(texte), PSTR("INITIALISATION RUCHE\nHeure inconnue\nBatterie %d%%\nRedemarrages %d"),
+    snprintf_P(texte, sizeof(texte), PSTR("INITIALISATION RUCHE\nHeure inconnue\nBatterie %d%%\nRedemarrages #%d"),
              batteriePct, historique.nbRedemarrages);
   }
   envoyerATous(texte);
