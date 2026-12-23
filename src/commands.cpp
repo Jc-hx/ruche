@@ -4,6 +4,7 @@
 #include "users.h"
 #include "rapport.h"
 #include "utils.h"
+#include "scale.h"
 
 #define MAX_SMS_PAR_PASSAGE 3      // limite la consommation
 
@@ -25,6 +26,9 @@ void commandesTraiter() {
     char reponse[161];
     if (strncasecmp_P(commande, PSTR("STATUS"), 6) == 0) {
       construireRapport(reponse, sizeof(reponse), mesureBatterie());
+    } else if (strncasecmp_P(commande, PSTR("TARE"), 4) == 0) {
+      strcpy_P(reponse, tarerCapteurs() ? PSTR("Tare faite")
+                                        : PSTR("Tare refusee : capteur en defaut"));
     } else {
       strcpy_P(reponse, PSTR("Commande inconnue. Essaie STATUS"));
     }

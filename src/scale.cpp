@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <EEPROM.h>
 #include "config.h"
 #include "scale.h"
 
@@ -6,7 +7,7 @@
 // Les 4 HX711 partagent CLK : ils doivent etre lus TOUS EN MEME TEMPS.
 static const int   PINS_DT[NB_CAPTEURS]      = {DT1, DT2, DT3, DT4};
 static const float FACTEURS_CAL[NB_CAPTEURS] = {CAL_AG, CAL_ARG, CAL_ARD, CAL_AD};
-static const long  OFFSETS[NB_CAPTEURS]      = {OFFSET_AG, OFFSET_ARG, OFFSET_ARD, OFFSET_AD};
+static long  OFFSETS[NB_CAPTEURS]      = {OFFSET_AG, OFFSET_ARG, OFFSET_ARD, OFFSET_AD};
 
 Mesure mesureActuelle;
 Mesure mesurePrecedente;
@@ -15,6 +16,21 @@ Mesure mesuresConfirmation[ALERT_CONFIRMATIONS];
 
 static long brut[NB_CAPTEURS];          // moyenne brute, utile pour calibrer
 static bool referenceValide = false;
+
+#define EEPROM_ADDR_TARE 900   // 64 est réservé aux utilisateurs
+
+struct Tare {
+  long config[NB_CAPTEURS];    // offsets de config.h au moment de la tare
+  long offsets[NB_CAPTEURS];
+};
+static const long OFFSETS_CONFIG[NB_CAPTEURS] = {OFFSET_AG, OFFSET_ARG, OFFSET_ARD, OFFSET_AD};
+
+static void chargerTare() {
+  Tare t;
+  EEPROM.get(EEPROM_ADDR_TARE, t);
+  if (memcmp(t.config, OFFSETS_CONFIG, sizeof(t.config)) != 0) return;
+  memcpy(OFFSETS, t.offsets, sizeof(OFFSETS));
+}
 
 static void reveillerCapteurs() {
   digitalWrite(CLK, LOW);
@@ -92,10 +108,30 @@ void initialiserCapteursMasse() {
   pinMode(CLK, OUTPUT);
   for (int i = 0; i < NB_CAPTEURS; i++) pinMode(PINS_DT[i], INPUT);
   // Mesure de reference au demarrage
+  chargerTare();
   reveillerCapteurs();
   referenceValide = lireMasses(mesurePrecedente);
   if (!referenceValide) Serial.println(F("ERREUR : un capteur ne repond pas"));
   endormirCapteurs();
+}
+
+bool tarerCapteurs() {
+  Mesure m;
+  reveillerCapteurs();
+  bool ok = lireMasses(m);
+  endormirCapteurs();
+  if (!ok) return false;
+  for (int i = 0; i < NB_CAPTEURS; i++) {   // capteur débranché ou bloqué
+    if (brut[i] == 0 || brut[i] == 16777215L ||
+        brut[i] == 8388607L || brut[i] == 8388608L) return false;
+  }
+  Tare t;
+  memcpy(t.config, OFFSETS_CONFIG, sizeof(t.config));
+  memcpy(t.offsets, brut, sizeof(t.offsets));
+  EEPROM.put(EEPROM_ADDR_TARE, t);
+  memcpy(OFFSETS, t.offsets, sizeof(OFFSETS));
+  referenceValide = false;                  // évite une fausse alerte
+  return true;
 }
 
 Variation mesureMasse() {

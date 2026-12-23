@@ -19,3 +19,4 @@ extern Mesure mesuresConfirmation[ALERT_CONFIRMATIONS];
 void initialiserCapteursMasse(); // Dans le setup en sortie de deep sleep
 Variation mesureMasse(); // Retourne STABLE, HAUSSE, BAISSE et maj totalKg et masseKg[NB_CAPTEURS]
 Variation testerCapteursEtVariations(); // Fonction de test des capteurs
+bool tarerCapteurs();   // remet à zéro, false si un capteur est en défaut

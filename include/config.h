@@ -5,7 +5,7 @@
 /*===========================*/
 
 /* ---------- Mode de test (un seul à 1 à la fois) ---------- */
-#define TEST_CAPTEURS   0   // affiche les masses toutes les 5 s
+#define TEST_CAPTEURS   1   // affiche les masses toutes les 5 s
 #define TEST_BATTERIE   0   // affiche le pourcentage de batterie
 #define TEST_HORLOGE    0   // synchro NITZ puis affichage de l'heure
 #define TEST_RAPPORT    0   // affiche le texte des SMS (sans les envoyer)
@@ -39,9 +39,9 @@
 #define CAL_ARD 76858.69
 #define CAL_AD 85978.26
 // Offset d'ajustement
-#define OFFSET_AG 8386523
-#define OFFSET_ARG 8251636
-#define OFFSET_ARD 8194123
+#define OFFSET_AG  8406520
+#define OFFSET_ARG 8269630
+#define OFFSET_ARD 8215620
 #define OFFSET_AD 8241500
 
 /* Module A7670E */
