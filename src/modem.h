@@ -14,3 +14,6 @@ bool modemEnvoyerSms(const char *numero, const char *salut, const char *prenom, 
 void modemFermerSms();                                    // éteint
 bool modemLireSms(int &index, char *numero, size_t tailleNumero, char *texte, size_t tailleTexte);
 void modemSupprimerSms(int index);
+int modemSignal();   // dernier signal lu (0 à 31), -1 = inconnu
+int intervalleSyncHeures();
+void reglerIntervalleSync(int heures);   // 1 à 24

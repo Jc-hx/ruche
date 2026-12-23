@@ -3,6 +3,7 @@
 #include "config.h"
 #include "modem.h"
 #include "commands.h"
+#include <EEPROM.h>
 
 static SoftwareSerial modem(MODEM_RX, MODEM_TX);
 static char tampon[80];
@@ -152,9 +153,25 @@ bool modemEnvoyerSms(const char *numero, const char *salut, const char *prenom, 
   return true;
 }
 
+static int signalReseau = -1;          // 0 à 31, -1 = inconnu
+
+static void lireSignal() {
+  signalReseau = -1;
+  if (!envoyer(F("AT+CSQ"), PSTR("OK"), 1000)) return;
+  char *p = strstr_P(tampon, PSTR("+CSQ:"));
+  if (!p) return;
+  int valeur = atoi(p + 5);
+  if (valeur <= 31) signalReseau = valeur;     // 99 = inconnu
+}
+
+int modemSignal() {
+  return signalReseau;
+}
+
 bool modemOuvrirSms() {
   modemAllumer();
   if (!attendreReseau(30000)) return false;
+  lireSignal();
   delay(5000);                     // le modem finit de démarrer
   for (int essai = 0; essai < 5; essai++) {
     if (envoyer(F("AT+CMGF=1"), PSTR("OK"), 2000) &&
@@ -185,6 +202,19 @@ static bool lireHeureModem(long &secDepuisMinuit) {
   if (a < 26 || a >= 70) return false;     // date par defaut (70/01/01 ou 80/01/06)
   secDepuisMinuit = h * SECONDES_PAR_HEURE + mi * 60L + s;
   return true;
+}
+
+#define EEPROM_ADDR_SYNC 950
+
+int intervalleSyncHeures() {
+  byte h = EEPROM.read(EEPROM_ADDR_SYNC);
+  if (h >= 1 && h <= 24) return h;
+  return SYNC_INTERVALLE_S / SECONDES_PAR_HEURE;   // jamais réglé : config.h
+}
+
+void reglerIntervalleSync(int heures) {
+  EEPROM.update(EEPROM_ADDR_SYNC, heures);
+  if (horlogeValide()) delaiAvantSync = heures * SECONDES_PAR_HEURE;
 }
 
 bool modemSynchroniserHeure() {

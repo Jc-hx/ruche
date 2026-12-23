@@ -5,7 +5,7 @@
 /*===========================*/
 
 /* ---------- Mode de test (un seul à 1 à la fois) ---------- */
-#define TEST_CAPTEURS   1   // affiche les masses toutes les 5 s
+#define TEST_CAPTEURS   0   // affiche les masses toutes les 5 s
 #define TEST_BATTERIE   0   // affiche le pourcentage de batterie
 #define TEST_HORLOGE    0   // synchro NITZ puis affichage de l'heure
 #define TEST_RAPPORT    0   // affiche le texte des SMS (sans les envoyer)
